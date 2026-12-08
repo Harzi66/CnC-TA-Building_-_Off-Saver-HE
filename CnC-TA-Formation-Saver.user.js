@@ -3,7 +3,7 @@
 // @description    Allows you to save attack formations
 // @namespace      https://prodgame*.alliances.commandandconquer.com/*/index.aspx*
 // @match          https://*.alliances.commandandconquer.com/*/index.aspx*
-// @version        2.3.22
+// @version        2.3.23
 // @author         Panavia, KRS_L, DebitoSphere
 // @downloadURL    https://raw.githubusercontent.com/Harzi66/CnC-TA-Building_-_Off-Saver-HE/main/CnC-TA-Formation-Saver.user.js
 // @updateURL      https://raw.githubusercontent.com/Harzi66/CnC-TA-Building_-_Off-Saver-HE/main/CnC-TA-Formation-Saver.user.js
@@ -41,6 +41,12 @@
                     buttonSave: null,
                     optionsWindow: null,
                     highlightSettings: null,
+                    // Performance cache for saved targets. Rebuilt only when the stored data
+                    // or the selected own base changes.
+                    __tafsFormationCache: null,
+                    __tafsFormationCacheStorage: null,
+                    __tafsFormationCacheOwnCityId: null,
+                    __tafsSearchRadius: 40,
 
                     init: function() {
                         var Y = 6;
@@ -456,20 +462,71 @@
                         }
                     },
 
-                    hasSavedFormation: function(targetCityId) {
+                    getFormationTargetCache: function(ownCityId) {
+                        try {
+                            var stored = localStorage.formations || "";
+                            if (this.__tafsFormationCache &&
+                                this.__tafsFormationCacheStorage === stored &&
+                                String(this.__tafsFormationCacheOwnCityId) === String(ownCityId)) {
+                                return this.__tafsFormationCache;
+                            }
+
+                            var cache = Object.create(null);
+                            if (stored) {
+                                var formations = JSON.parse(stored);
+                                for (var targetId in formations) {
+                                    if (!Object.prototype.hasOwnProperty.call(formations, targetId)) continue;
+                                    var target = formations[targetId];
+                                    var own = target && target[ownCityId];
+                                    if (!own) continue;
+                                    for (var key in own) {
+                                        if (Object.prototype.hasOwnProperty.call(own, key) && own[key] != null) {
+                                            cache[targetId] = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                            this.__tafsFormationCache = cache;
+                            this.__tafsFormationCacheStorage = stored;
+                            this.__tafsFormationCacheOwnCityId = ownCityId;
+                            return cache;
+                        } catch (e) {
+                            console.log("Formation Saver cache:", e);
+                            return Object.create(null);
+                        }
+                    },
+
+                    isTargetWithinSearchRange: function(ownCity, targetObject) {
+                        try {
+                            if (!ownCity || !targetObject ||
+                                typeof ownCity.get_PosX !== "function" ||
+                                typeof ownCity.get_PosY !== "function" ||
+                                typeof targetObject.get_RawX !== "function" ||
+                                typeof targetObject.get_RawY !== "function") return false;
+
+                            var ownX = Number(ownCity.get_PosX());
+                            var ownY = Number(ownCity.get_PosY());
+                            var targetX = Number(targetObject.get_RawX());
+                            var targetY = Number(targetObject.get_RawY());
+                            if (!isFinite(ownX) || !isFinite(ownY) ||
+                                !isFinite(targetX) || !isFinite(targetY)) return false;
+
+                            var radius = this.__tafsSearchRadius;
+                            return Math.abs(targetX - ownX) <= radius &&
+                                Math.abs(targetY - ownY) <= radius;
+                        } catch (e) {
+                            return false;
+                        }
+                    },
+
+                    hasSavedFormation: function(targetCityId, targetObject) {
                         try {
                             var cities = ClientLib.Data.MainData.GetInstance().get_Cities();
                             var ownCity = cities.get_CurrentOwnCity();
-                            if (!ownCity) return false;
-                            var formations = this.loadFormations();
-                            var target = formations && formations[targetCityId];
-                            var own = target && target[ownCity.get_Id()];
-                            if (!own) return false;
-                            // Formationen werden als Array gespeichert. Index "0" ist
-                            // bereits eine gültige erste Formation und darf nicht ignoriert werden.
-                            for (var key in own) {
-                                if (Object.prototype.hasOwnProperty.call(own, key) && own[key] != null) return true;
-                            }
+                            if (!ownCity || !this.isTargetWithinSearchRange(ownCity, targetObject)) return false;
+                            var cache = this.getFormationTargetCache(ownCity.get_Id());
+                            return cache[String(targetCityId)] === true;
                         } catch (e) { console.log(e); }
                         return false;
                     },
@@ -507,7 +564,7 @@
                                             hasFormation = !!(self.highlightSettings &&
                                                 self.highlightSettings.enabled &&
                                                 typeof this.get_Id === "function" &&
-                                                self.hasSavedFormation(this.get_Id()));
+                                                self.hasSavedFormation(this.get_Id(), this));
                                         } catch (e) {}
 
                                         if (!npc && typeof this.get_Type === "function" &&
@@ -628,7 +685,7 @@
                                     // Eigene Städte und Allianzbasen behalten die nativen Spielfarben.
                                     if (types && (cityType === types.Own || cityType === types.Alliance)) return result;
                                     // Nur Ziele einfärben, für die eine Formation der aktuellen eigenen Stadt existiert.
-                                    if (!self.hasSavedFormation(this.get_Id())) return result;
+                                    if (!self.hasSavedFormation(this.get_Id(), this)) return result;
                                     var selectedTextColor = self.highlightSettings.textColor || "#FF6600";
                                     var changed = false;
                                     ["EWURCB", "AWDREQ", "LMHVYU"].forEach(function(key) {
@@ -658,6 +715,8 @@
                     saveFormations: function(formations) {
                         var data = JSON.stringify(formations);
                         localStorage.formations = data;
+                        this.__tafsFormationCache = null;
+                        this.__tafsFormationCacheStorage = null;
                     },
 
                     loadFormations: function() {
@@ -768,4 +827,5 @@
         document.getElementsByTagName("head")[0].appendChild(tafsScript);
     }
 })();
+
 
