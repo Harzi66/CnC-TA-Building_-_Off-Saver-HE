@@ -46,6 +46,11 @@ Funktionen:
 
 Die gespeicherten Formationen werden getrennt von den Gebäudeaufstellungen verwaltet.
 
+
+### Herkunft und Lizenz des Formation Savers
+
+Der in diesem Repository zusätzlich bereitgestellte **CnC-TA-Formation-Saver** ist ein separates Script mit den im Scriptkopf genannten ursprünglichen Autoren **Panavia, KRS_L und DebitoSphere**. Er ist nicht Teil der von Harzi / Harzi66 selbst erstellten Building-&-Off-Saver-Komponenten und wird daher ausdrücklich **nicht** von der Harzi Free Use License erfasst. Für diesen Formation Saver gelten die Rechte und Lizenzbedingungen seiner ursprünglichen Urheber bzw. eine gegebenenfalls für ihn geltende gesonderte Lizenz. Die Harzi Free Use License beansprucht keine Rechte am ursprünglichen Formation-Saver-Code.
+
 ---
 
 ## Installation
